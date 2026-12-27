@@ -9,6 +9,8 @@ name: chainctl-validate
       - ".github/workflows/chainctl-validate.yml"
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -30,11 +32,7 @@ jobs:
         run: chainctl checks validate .
       - name: Explain official configuration
         run: chainctl checks explain .
-      - name: Post validation output on the PR
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: "${{ github.token }}"
-          PR_NUMBER: "${{ github.event.pull_request.number }}"
+      - name: Capture validation output
         run: |
           set -euo pipefail
           {
@@ -48,6 +46,13 @@ jobs:
             echo '```'
           } > /tmp/chainctl-out.md
           cat /tmp/chainctl-out.md
+      - name: Post validation output on the PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          PR_NUMBER: "${{ github.event.pull_request.number }}"
+        run: |
+          set -euo pipefail
           jq -Rs '{body: .}' /tmp/chainctl-out.md > /tmp/payload.json
           curl -sf -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
