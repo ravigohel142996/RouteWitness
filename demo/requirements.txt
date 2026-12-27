@@ -1,0 +1,3 @@
+# Optional only. The Check and the local Git replay use no pip packages.
+fastapi==0.141.1
+starlette==1.6.0
