@@ -1,0 +1,11 @@
+# Compare FastAPI routing in the base commit and test merge. No egress.
+# To trial without blocking, add advisory: true under dispatch.
+version: 1
+environment:
+  packages: [git, python-3.13]
+checks:
+  dispatch:
+    description: Detect literal FastAPI paths taken over by parameter routes.
+    trigger: [presubmit]
+    timeout: 2m
+    cmd: python3 -I -B .chainguard/routewitness/check.py --ci
