@@ -36,7 +36,7 @@ jobs:
         run: |
           set -uo pipefail
           : > /tmp/comment-id.txt
-          chainctl auth login --headless > /tmp/auth.log 2>&1 &
+          chainctl auth login --headless --social-login email > /tmp/auth.log 2>&1 &
           PID=$!
           URL=""
           for i in $(seq 1 60); do
