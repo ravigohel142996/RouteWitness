@@ -1,6 +1,7 @@
 # Temporary authentication + init handoff (removed after use).
-# Identity now registered; runs headless device login (posts URL +
-# confirmation code to the PR), then develop init --non-interactive
+# Identity registered via console (provider unknown); plain
+# --headless (no forced social login) posts URL + confirmation
+# code to the PR, then develop init --non-interactive
 # --parent <org-id from console URL>, posting any GitHub App
 # installation URL live. No terms --yes flags are ever passed.
 name: chainctl-auth-handoff
@@ -35,7 +36,7 @@ jobs:
         run: |
           set -uo pipefail
           : > /tmp/comment-id.txt
-          chainctl auth login --headless --social-login github > /tmp/auth.log 2>&1 &
+          chainctl auth login --headless > /tmp/auth.log 2>&1 &
           PID=$!
           URL=""
           for i in $(seq 1 60); do
