@@ -2,7 +2,7 @@
 # runs official chainctl --headless device login on a GitHub runner,
 # posts the sign-in URL as a PR comment, waits for the owner to
 # complete it in their browser, then attempts develop init.
-# Attempt 3: post full terminal output (URL + confirmation code).
+# Attempt 4: post full terminal output + failure log diagnostic.
 name: chainctl-auth-handoff
 "on":
   pull_request:
@@ -118,6 +118,21 @@ jobs:
           jq -Rs '{body: .}' /tmp/init-comment.txt > /tmp/p3.json
           curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --data @/tmp/p3.json >/dev/null || echo "init post failed"
           exit $RC
+      - name: Post auth log on failure
+        if: failure()
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          PR_NUMBER: "${{ github.event.pull_request.number }}"
+        run: |
+          set -uo pipefail
+          {
+            echo "## chainctl auth login terminal output (failure diagnostic)"
+            echo '```'
+            cat /tmp/auth.log 2>/dev/null || echo "(no auth.log)"
+            echo '```'
+          } > /tmp/auth-fail.md
+          jq -Rs '{body: .}' /tmp/auth-fail.md > /tmp/pf.json
+          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --data @/tmp/pf.json >/dev/null || echo "fail-log post failed"
       - name: Cleanup sign-in URL comment
         if: always()
         env:
