@@ -3,7 +3,10 @@
 # sha256-pinned chainctl release on a GitHub-hosted runner instead.
 name: chainctl-validate
 "on":
-  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".chainguard/**"
+      - ".github/workflows/chainctl-validate.yml"
 permissions:
   contents: read
 jobs:

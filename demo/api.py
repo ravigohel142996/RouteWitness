@@ -5,6 +5,7 @@ app = FastAPI()
 ARCHIVE = {"latest": "September", "q2": "June"}
 
 
+# Register the literal route before the archive fallback.
 @app.get("/reports/latest")
 def latest_report():
     return {"month": "December"}
