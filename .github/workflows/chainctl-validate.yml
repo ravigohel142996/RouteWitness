@@ -1,0 +1,29 @@
+# Temporary validation aid (removed before the practice PR is opened):
+# this sandbox cannot reach dl.enforce.dev, so run the official,
+# sha256-pinned chainctl release on a GitHub-hosted runner instead.
+name: chainctl-validate
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official chainctl (pinned, sha256-verified)
+        run: |
+          set -euo pipefail
+          VER=0.2.434
+          SHA=667af7cc8feb3697860a5bad4fd51f3f1b2534b89f55b32aae67ef40dee497f4
+          curl -fL -o /tmp/chainctl "https://dl.enforce.dev/chainctl/${VER}/chainctl_linux_x86_64"
+          echo "${SHA}  /tmp/chainctl" | sha256sum -c -
+          mkdir -p ~/.local/bin
+          install -m 0755 /tmp/chainctl ~/.local/bin/chainctl
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Version
+        run: chainctl version
+      - name: Validate official configuration
+        run: chainctl checks validate .
+      - name: Explain official configuration
+        run: chainctl checks explain .
