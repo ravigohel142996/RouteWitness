@@ -2,6 +2,7 @@
 # runs official chainctl --headless device login on a GitHub runner,
 # posts the sign-in URL as a PR comment, waits for the owner to
 # complete it in their browser, then attempts develop init.
+# Attempt 2: fresh device code (first code expired unused).
 name: chainctl-auth-handoff
 "on":
   pull_request:
