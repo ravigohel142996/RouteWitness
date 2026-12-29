@@ -10,7 +10,7 @@ A dashboard calls `GET /reports/latest`. A pull request renames the endpoint to 
 | After rename | `archived_report` | 200 · September | Fail at `api.py:13` |
 | With alias | `latest_report` | 200 · December | Pass |
 
-**Status** · Pre-event prototype for Checkmate, Track 01. The example is deliberately planted in fictional data. These results are from local Git and FastAPI runs. Hosted Chainguard validation and the event-week best-save PR are pending.
+**Status** · Pre-event prototype for Checkmate, Track 01. The example is deliberately planted in fictional data. Local rehearsal and hosted Chainguard validation are complete (December 2026 practice PR: green baseline → RW002 failure → green recovery). The event-week best-save PR and final submission are pending for January 28–31, 2027 — see [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
 ## Reproduce in under a minute
 
@@ -85,6 +85,7 @@ Each finding gives the request, winning handler, source location and repair. Log
 ## Evidence and next steps
 
 - [Local validation and reproduction](docs/VALIDATION.md)
+- [Final submission pack (form-ready draft + checklist)](docs/SUBMISSION.md)
 - [Checkmate plan, demo script and submission checklist](docs/CHECKMATE.md)
 - [MIT license](LICENSE)
 
