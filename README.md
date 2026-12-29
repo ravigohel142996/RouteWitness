@@ -1,14 +1,28 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="RouteWitness — 200 OK. Wrong report." width="840">
+</p>
+
 # RouteWitness
 
 **200 OK. Wrong report.**
 
 RouteWitness is a custom [Chainguard Check](https://www.chainguard.dev/docs/chainguard/checks) that catches FastAPI route changes which silently send a familiar URL to a different handler — before the pull request merges.
 
+<p align="center">
+  <a href="https://github.com/ravigohel142996/RouteWitness/runs/162716985807"><img alt="Chainguard presubmit verified" src="https://img.shields.io/badge/Chainguard%20Presubmit-Verified-brightgreen"></a>
+  <a href="docs/VALIDATION.md"><img alt="27 tests passing" src="https://img.shields.io/badge/Tests-27%20passing-blue"></a>
+  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
+</p>
+
+> **Status:** Pre-event prototype for Checkmate (WeMakeDevs × Chainguard), Track 01. Hosted practice verification is complete — [see it catch an RW002 regression, then pass once fixed](https://github.com/ravigohel142996/RouteWitness/runs/162716985807). The qualifying event-week best-save PR is pending for January 28–31, 2027.
+
 |  |  |
 | --- | --- |
 | **Problem** | A route rename or reorder makes `GET /reports/latest` match the archive handler `/reports/{slug}`. The response is still HTTP 200 — with last September's report instead of the live December one. Status-only tests stay green. |
 | **Solution** | A static presubmit check carries literal requests from the Git base tree into the proposed merge tree and verifies each one still reaches its original handler. No application code is executed. |
 | **Verified** | Genuine hosted Chainguard runs on PR #2: green baseline → **RW002 failure** → green recovery (check code unchanged). Details below. |
+
+**Contents** · [The bug in 30 seconds](#the-bug-in-30-seconds) · [What it catches](#what-it-catches) · [Hosted verification](#hosted-verification-real-chainguard-runs) · [Quickstart](#quickstart-reproduce-in-under-a-minute) · [How it works](#how-it-works) · [Add to your repository](#add-routewitness-to-your-repository) · [Scope and limits](#scope-and-limits) · [Validation](#validation-at-a-glance)
 
 ---
 
@@ -31,7 +45,13 @@ The dataset is fictional and the regression is planted deliberately for demonstr
 | **RW001** | A previously reachable literal route disappears, and a dynamic route now accepts the same method and path. | Restore a literal alias before the fallback — or retire the old URL explicitly with an intentional response. |
 | **RW002** | A literal route sits behind an earlier matching dynamic route, so it can never win. | Register the literal first. Assert on the matched handler or response body, not only the status code. |
 
-Every finding names the request, the winning handler, the source location and a concrete repair. The full list appears in the check logs; the first 50 findings become PR annotations with a short Markdown summary.
+### What a failure tells you
+
+- The exact request (method + path) whose meaning changed.
+- The handler that now wins, with its file and line — and the handler that should win.
+- A concrete repair: register the literal first, restore an alias, or retire the URL deliberately.
+
+That is enough for a reviewer — or a coding agent — to repair the change without running the application. Every finding names the request, the winning handler, the source location and the repair. The full list appears in the check logs; the first 50 findings become PR annotations with a short Markdown summary.
 
 ## Hosted verification (real Chainguard runs)
 
@@ -55,7 +75,7 @@ python .chainguard/routewitness/check.py --base <baseline-sha> --head <head-sha>
 # green tree -> status "passed", findings [], exit 0
 ```
 
-## Reproduce locally in under a minute
+## Quickstart: reproduce in under a minute
 
 Requires Git and Python 3.11+ on `PATH` (use `python3` where `python` is unavailable):
 
@@ -87,6 +107,16 @@ Current local results: **27 unit tests pass**, replay passes red→green, and th
 3. **Replay first-match dispatch.** For every literal request, find the first matching handler in each tree (whole-segment string/int/float/UUID converters and terminal `{rest:path}` supported). Pre-existing collisions that stay hidden are suppressed.
 4. **Report only regressions.** A finding is emitted only when the winning handler changes — with the request, winner, location and fix. Unrelated or unchanged code stays quiet.
 
+```mermaid
+flowchart LR
+  A["Base tree routes"] --> C["Union of literal requests"]
+  B["Merge tree routes"] --> C
+  C --> D["First-match replay"]
+  D --> E{"Handler changed?"}
+  E -->|"Yes"| F["RW001 / RW002 annotation"]
+  E -->|"No"| G["Pass"]
+```
+
 **Exit status:** `0` — no finding (partial coverage still exits 0, with warnings) · `1` — route regression · `2` — missing required base or analysis failure. A clean result is a review aid alongside integration tests, not proof that a whole service is correct.
 
 ## Add RouteWitness to your repository
@@ -99,7 +129,7 @@ chainctl develop init
 
 Follow the interactive flow: sign in, select or create the organization, accept the terms yourself, link the GitHub account and install the Chainguard GitHub App. See the [official setup guide](https://www.wemakedevs.org/hackathons/checkmate/resources).
 
-**2. Copy the check into your repository root:**
+**2. Copy the check into your repository root.** There is nothing to configure:
 
 ```sh
 cp -R .chainguard /path/to/other-repo/
@@ -128,14 +158,20 @@ python .chainguard/routewitness/check.py --snapshot
 
 In hosted presubmit mode the workflow compares `CHAINGUARD_BASE_REVISION` against the test merge at `HEAD`. `--snapshot` can find RW002 only, and CI mode refuses to silently fall back to snapshot when the required base is unavailable.
 
-## Scope and limits (stated plainly)
+## Scope and limits
 
-- Covers direct top-level FastAPI/APIRouter assignments, simple constructor aliases, literal router prefixes, method decorators, literal `api_route` methods and direct `add_api_route` calls with named endpoints. Each route table is identified by source path and variable name, in declaration order.
+RouteWitness models direct FastAPI/APIRouter registrations statically — it cannot judge response bodies, business intent or middleware effects, and patterns it cannot model safely produce coverage notes instead of guesses. Planned migrations can legitimately produce a finding; that is the review working as intended.
+
+<details>
+<summary><strong>Full scope details</strong></summary>
+
+- Covers direct top-level FastAPI and APIRouter assignments, simple constructor aliases, literal router prefixes, method decorators, literal `api_route` methods and direct `add_api_route` calls with named endpoints. Each route table is identified by source path and variable name, in declaration order.
 - A Python annotation such as `id: int` does **not** constrain matching; a path converter such as `{id:int}` does.
-- This is a static dispatch model: it cannot determine returned status, body, business intent or middleware effects. Only the optional live fixture measures real responses. Planned migrations can legitimately produce a finding — that is the review working as intended.
 - Out of comparison scope: deleted files, file moves, router renames, duplicate static routes, intentionally missing 404s and changed response implementations. There is **no inter-module import resolution yet**; child routers are analysed on their own, without parent prefixes or sibling order.
 - Factories, indirect registrations, router-object aliases, plugin behaviour, generated endpoints and custom dispatch can be missed. Known compositions such as `include_router` skip the affected parent with a coverage note instead of guessing; computed paths, unsupported mixed segments and conditionals can skip a table entirely.
 - Git symlinks and the check's own directory are excluded. Files over 2 MiB and tables over 1,500 entries produce coverage notes; input over 96 MiB of unique compared Python blobs fails analysis. UTF-8 Python source is expected.
+
+</details>
 
 ## Validation at a glance
 
@@ -148,10 +184,10 @@ In hosted presubmit mode the workflow compares `CHAINGUARD_BASE_REVISION` agains
 | Hosted presubmit (PR #2) | ✅ green → ❌ RW002 → ✅ green, check code unchanged |
 | Negative paths | Missing base exits 2; symlink ignored; oversized input noted |
 
-## Project status
+## Submission and status
 
-Pre-event prototype for **Checkmate (WeMakeDevs), Track 01**, built to be developed further during the event week of **January 28–31, 2027**. The December 2026 hosted runs above are practice evidence; the qualifying event-week best-save PR (planted regression disclosed, red→green on one PR) is still to come. Form-ready submission draft and checklist: [docs/SUBMISSION.md](docs/SUBMISSION.md) · Event playbook and demo script: [docs/CHECKMATE.md](docs/CHECKMATE.md).
+Form-ready submission draft and checklist: [docs/SUBMISSION.md](docs/SUBMISSION.md) · Event playbook and demo script: [docs/CHECKMATE.md](docs/CHECKMATE.md) · Local methodology: [docs/VALIDATION.md](docs/VALIDATION.md)
 
-## License & credits
+## License and credits
 
 MIT — see [LICENSE](LICENSE). Platform setup and reporting conventions follow [Chainguard Docs](https://www.chainguard.dev/docs/chainguard/checks/configuration) and [Erika Heidi's checks-examples](https://github.com/erikaheidi/checks-examples). The routing model follows [FastAPI's path-order rules](https://fastapi.tiangolo.com/tutorial/path-params/#order-matters) and [Starlette's routing documentation](https://www.starlette.io/routing/). Tools such as [routecheck](https://github.com/JSLEEKR/routecheck) also check route conflicts; RouteWitness focuses on carrying a concrete request across Git versions — including a literal completely absent from the new tree.
